@@ -2,15 +2,16 @@
 """Build and verify the reference of the pipeline: a genome plus the spike-ins.
 
 build   reads the genome FASTA (plain or gzip) once. With --genome-contigs,
-        every sequence must be listed there (source_name, name, role and an
-        optional accession), and it is written under the new name with that
-        role. Without it, the names are kept and the role comes from Ensembl
-        headers (dna:chromosome is an assembled-molecule, anything else is
-        unknown). The spike-ins are appended after each one is checked
-        against --spikeins (name, accession, length, MD5 and SHA-256 of the
-        upper-case sequence). The FASTA is written in lines of 60 bases,
-        with a contigs table (name, length, md5, sha512t24u, accession, role,
-        source_name, source_file).
+        every sequence must be listed there (source_name, name, role, and
+        the optional accession, length and md5), and it is written under
+        the new name with that role, after its length and MD5 are checked
+        when the table gives them. Without it, the names are kept and the
+        role comes from Ensembl headers (dna:chromosome is an
+        assembled-molecule, anything else is unknown). The spike-ins are
+        appended after each one is checked against --spikeins (name,
+        accession, length, MD5 and SHA-256 of the upper-case sequence). The
+        FASTA is written in lines of 60 bases, with a contigs table (name,
+        length, md5, sha512t24u, accession, role, source_name, source_file).
 verify  requires the .fai and the .dict written by samtools to list the
         contigs of the table in the same order and with the same lengths,
         and every M5 of the .dict to equal the md5 of the table.
@@ -158,6 +159,11 @@ def build(args):
                 accession = ""
             check_name(name)
             md5, _sha256, t24 = digests(seq)
+            if table is not None:
+                for label, got in (("length", str(len(seq))), ("md5", md5)):
+                    expected = table[source].get(label, "")
+                    if expected and got != expected:
+                        raise emseq_sam.PipelineCheckError("genome sequence %s: %s %s, expected %s" % (source, label, got, expected))
             write_sequence(out, "%s %s" % (name, accession) if accession else name, seq)
             rows.append((name, len(seq), md5, t24, accession, role, source, source_file))
         if table is not None:

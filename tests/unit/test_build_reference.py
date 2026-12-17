@@ -96,6 +96,21 @@ class Build(unittest.TestCase):
         with open(os.path.join(self.d, "out.fa")) as fh:
             self.assertEqual(fh.readline().rstrip("\n"), ">chr1 TOY0001.1")
 
+    def test_contigs_table_checks_length_and_md5(self):
+        table = os.path.join(self.d, "genome_contigs.tsv")
+        good = hashlib.md5(GENOME[1][1].encode()).hexdigest()
+        for md5, fails in ((good, False), ("0" * 32, True)):
+            with open(table, "w") as fh:
+                fh.write("source_name\tname\trole\tlength\tmd5\n")
+                fh.write("1\tchr1\tassembled-molecule\t130\t\n")
+                fh.write("MT\tchrM\tassembled-molecule\t64\t%s\n" % md5)
+                fh.write("JH1.1\tchrUn_JH1v1\tunplaced-scaffold\t\t\n")
+            if fails:
+                with self.assertRaises(SystemExit):
+                    self.run_build(["--genome-contigs", table])
+            else:
+                self.assertEqual(self.run_build(["--genome-contigs", table])[1]["md5"], good)
+
     def test_contigs_table_must_cover_the_genome(self):
         table = os.path.join(self.d, "genome_contigs.tsv")
         with open(table, "w") as fh:
