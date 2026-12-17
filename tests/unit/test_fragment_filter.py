@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIN = os.path.join(HERE, "..", "..", "bin")
+BIN = os.path.join(HERE, "..", "..", "src", "bin")
 sys.path.insert(0, BIN)
 
 import emseq_sam

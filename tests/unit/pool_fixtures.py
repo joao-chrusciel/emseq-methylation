@@ -6,7 +6,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIN = os.path.abspath(os.path.join(HERE, "..", "..", "bin"))
+BIN = os.path.abspath(os.path.join(HERE, "..", "..", "src", "bin"))
 SHOW_RESOURCE_WARNINGS = ["-W", "default::ResourceWarning"]
 CHILD_PYTHON = [sys.executable, "-B", "-W", "error::DeprecationWarning"] + SHOW_RESOURCE_WARNINGS
 
