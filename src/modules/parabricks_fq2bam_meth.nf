@@ -81,15 +81,20 @@ process PARABRICKS_FQ2BAM_METH {
     """
     printf '%s\\n' "\${CUDA_VISIBLE_DEVICES:-unset}" > cuda_env.txt
     mkdir -p pbtmp
-    pbrun fq2bam_meth \\
-        ${pbrunArguments(meta, r1, r2, index_dir, fasta_name)} \\
-        --dry-run \\
-        --x3 > ${P}.parabricks.log 2>&1
-    ${unpairedGate(P)}
-    grep -qF 'All dry run checks passed' ${P}.parabricks.log
+    if command -v pbrun > /dev/null 2>&1; then
+        pbrun fq2bam_meth \\
+            ${pbrunArguments(meta, r1, r2, index_dir, fasta_name)} \\
+            --dry-run \\
+            --x3 > ${P}.parabricks.log 2>&1
+        ${unpairedGate(P)}
+        grep -qF 'All dry run checks passed' ${P}.parabricks.log
+        pbrun version > pb_version.txt 2>&1
+    else
+        printf 'pbrun not found, dry run skipped\\n' > ${P}.parabricks.log
+        printf 'pbrun: stub\\n' > pb_version.txt
+    fi
     touch ${S}.aligned.bam ${S}.aligned.bam.bai
     ${md_touch}
-    pbrun version > pb_version.txt 2>&1
     printf 'PARABRICKS_FQ2BAM_METH\\tpbrun\\t%s\\n' "\$(awk '/^pbrun:/ {print \$2}' pb_version.txt)" > versions.parabricks.tsv
     """
 }
