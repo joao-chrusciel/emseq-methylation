@@ -13,8 +13,9 @@ filter      the scan saw every primary record and the removal pass every record;
             XS > AS rule cannot act (YD presence is recorded as INFO)
 final       final primary records = aligned primary - removed primary records
 cram        every CRAM check passed
-calls       every assembled chromosome (except chrY) and every spike-in with
-            mapped reads in the final BAM has CpG calls; CHG and CHH have calls
+calls       every assembled chromosome and every spike-in with mapped reads in
+            the final BAM has CpG calls, except the contigs named in
+            --calls-skip; CHG and CHH have calls
 
 Trim Galore's poly-G and adapter auto-detection outcome, with the reads and
 bases poly-G trimming removed from each read, is recorded as INFO.
@@ -27,7 +28,6 @@ import json
 import emseq_sam
 
 CALL_ROLES = ("assembled-molecule", "spike-in")
-CALL_EXCLUDED = ("chrY",)
 
 
 def parse_flagstat(path):
@@ -159,9 +159,10 @@ def run_gates(args):
     for row in read_cram_check(args.cram_check):
         g.check("cram_%s" % row["label"], row["status"], "PASS", row.get("first_problem", ""))
     calls = read_contig_calls(args.contig_calls)
+    skip = {c for c in args.calls_skip.split(",") if c}
     idx = {n: m for n, _l, m, _u in emseq_sam.idxstats_file(args.final_idxstats)}
     for name, role in read_contigs(args.contigs):
-        if role in CALL_ROLES and name not in CALL_EXCLUDED and idx.get(name, 0) > 0:
+        if role in CALL_ROLES and name not in skip and idx.get(name, 0) > 0:
             g.check("calls_CpG_on_%s" % name, calls.get((name, "CpG"), 0) > 0, True, "%d mapped records" % idx[name])
     for ctx in ("CpG", "CHG", "CHH"):
         total = sum(v for (c, x), v in calls.items() if x == ctx)
@@ -185,6 +186,7 @@ def main(argv=None):
     parser.add_argument("--cram-check", required=True)
     parser.add_argument("--contig-calls", required=True)
     parser.add_argument("--contigs", required=True)
+    parser.add_argument("--calls-skip", default="")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:

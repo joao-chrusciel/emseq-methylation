@@ -11,6 +11,7 @@ def allowedParameters() {
         'markdup', 'optical_pixel_distance',
         'filter_enabled', 'filter_xs_over_as', 'filter_dark_min_g_fraction', 'filter_dark_min_leading_g', 'keep_removed',
         'md_min_mapq', 'md_min_phred', 'md_max_insert', 'md_nOT', 'md_nOB', 'md_threads',
+        'calls_check_skip',
         'container_parabricks', 'container_trimgalore', 'container_methyldackel', 'container_bwameth',
         'container_picard', 'container_samtools', 'container_tools',
         'slurm_queue', 'slurm_gpu_queue', 'slurm_options', 'slurm_gpu_options',
@@ -106,6 +107,10 @@ def validateParameters() {
     def frac = params.filter_dark_min_g_fraction
     if (!(frac instanceof Number) || frac <= 0 || frac > 1) {
         stopRun("filter_dark_min_g_fraction must be a number in (0, 1], not '${frac}'")
+    }
+    def skip = params.calls_check_skip == null ? '' : params.calls_check_skip.toString()
+    if (!(skip ==~ /^([A-Za-z0-9_.|-]+(,[A-Za-z0-9_.|-]+)*)?$/)) {
+        stopRun("calls_check_skip must be empty or contig names separated by commas, not '${skip}'")
     }
     ['md_nOT', 'md_nOB'].each { k ->
         def v = params[k] == null ? '' : params[k].toString()

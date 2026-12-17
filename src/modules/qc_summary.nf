@@ -29,6 +29,7 @@ process QC_SUMMARY {
         --cram-check ${cram_check} \\
         --contig-calls ${contig_calls} \\
         --contigs ${contigs} \\
+        --calls-skip '${params.calls_check_skip ?: ''}' \\
         --out ${P}.qc_summary.tsv
     printf 'QC_SUMMARY\\tpython\\t%s\\n' "\$(python3 -c 'import platform; print(platform.python_version())')" > versions.qc_summary.tsv
     """

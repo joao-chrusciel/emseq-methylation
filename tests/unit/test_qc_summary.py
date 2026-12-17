@@ -68,6 +68,7 @@ class Fixture:
         self.calls = [("phage_lambda", "CpG", 5), ("phage_lambda", "CHG", 5), ("phage_lambda", "CHH", 5), ("toy_decoy", "CpG", 3)]
         self.contigs = [("phage_lambda", "spike-in"), ("toy_decoy", "assembled-molecule"), ("chrY", "assembled-molecule")]
         self.idx = [("phage_lambda", 48502, 100, 0), ("toy_decoy", 2000, 50, 0), ("chrY", 100, 5, 0)]
+        self.calls_skip = "chrY"
 
     def write(self):
         d = self.d
@@ -102,6 +103,7 @@ class Fixture:
             "--cram-check", paths["cram.tsv"],
             "--contig-calls", paths["calls.tsv"],
             "--contigs", paths["contigs.tsv"],
+            "--calls-skip", self.calls_skip,
             "--out", os.path.join(d, "out.tsv"),
         ]
 
@@ -129,6 +131,9 @@ class Gates(unittest.TestCase):
         self.assertIn("trim_r2_poly_g_bases_removed\tINFO\t0", text)
         self.assertIn("filter_mapped_primary_have_xs\tPASS\t0\t0", text)
         self.assertNotIn("calls_CpG_on_chrY", text)
+
+    def test_contig_left_out_of_calls_skip_is_checked(self):
+        self.assert_fails(lambda f: setattr(f, "calls_skip", ""), "calls_CpG_on_chrY")
 
     def test_mapped_record_without_as(self):
         self.assert_fails(lambda f: f.filter.update(mapped_primary_missing_as="2"), "filter_mapped_primary_have_as")
