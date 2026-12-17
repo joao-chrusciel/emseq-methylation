@@ -1,7 +1,9 @@
+include { REFERENCE } from './sub_workflows/REFERENCE'
 include { PROCESSING } from './sub_workflows/PROCESSING'
 
 def allowedParameters() {
     return [
+        'step', 'genomes_root', 'reference_name', 'genome_fasta', 'genome_contigs', 'spikeins',
         'samplesheet', 'run_id', 'results_root', 'publish_mode', 'label',
         'reference_fasta', 'bwameth_index_dir', 'aligner', 'start_from', 'stop_after',
         'trim_quality', 'trim_length', 'trim_clip_r2', 'trim_three_prime_clip_r1', 'trim_adapter',
@@ -54,22 +56,75 @@ def requireFile(String key) {
     }
 }
 
-def contigsTablePath() {
-    return params.reference_fasta.toString().replaceAll(/\.fa$/, '.contigs.tsv')
+def referenceFastaPath() {
+    if (params.reference_fasta) {
+        return params.reference_fasta.toString()
+    }
+    if (params.reference_name) {
+        return "${params.genomes_root}/${params.reference_name}/${params.reference_name}.fa".toString()
+    }
+    return null
 }
 
-def validateParameters() {
+def indexDirPath() {
+    if (params.bwameth_index_dir) {
+        return params.bwameth_index_dir.toString()
+    }
+    if (params.reference_name) {
+        return "${params.genomes_root}/${params.reference_name}/BwamethIndex".toString()
+    }
+    return null
+}
+
+def contigsTablePath() {
+    return referenceFastaPath().replaceAll(/\.fa$/, '.contigs.tsv')
+}
+
+def requireName(String key) {
+    if (!((params[key] ?: '').toString() ==~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/)) {
+        stopRun("${key} must start with a letter or digit and use only letters, digits, '_', '.' or '-', not '${params[key]}'")
+    }
+}
+
+def spikeinNames() {
+    return (params.spikeins ?: '').toString().split(',').collect { n -> n.trim() }.findAll { n -> n }
+}
+
+def validateCommon() {
     def unknown = params.keySet().findAll { k -> !(k in allowedParameters()) }
     if (unknown) {
         stopRun("unknown parameters: ${unknown.sort().join(', ')}")
     }
-    if (!((params.run_id ?: '').toString() ==~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/)) {
-        stopRun("run_id must start with a letter or digit and use only letters, digits, '_', '.' or '-', not '${params.run_id}'")
+    requireChoice('step', ['reference', 'processing'])
+    requireChoice('publish_mode', ['copy', 'link', 'symlink'])
+}
+
+def validateReference() {
+    requireName('reference_name')
+    requireFile('genome_fasta')
+    if (params.genome_contigs) {
+        requireFile('genome_contigs')
     }
+    def names = spikeinNames()
+    if (names.toSet().size() != names.size()) {
+        stopRun("spikeins lists a name twice: '${params.spikeins}'")
+    }
+    names.each { n ->
+        if (!file("${projectDir}/../references/spikeins/${n}.fa").isFile()) {
+            stopRun("spikeins names '${n}', which has no FASTA in references/spikeins")
+        }
+    }
+    ['container_tools', 'container_bwameth'].each { k -> requireText(k) }
+    if (!workflow.resume && file("${params.genomes_root}/${params.reference_name}/${params.reference_name}.fa").exists()) {
+        stopRun("${params.genomes_root}/${params.reference_name} already holds a reference; a new launch never writes over it (resume with -resume, or give a new reference_name)")
+    }
+}
+
+def validateProcessing() {
+    requireName('run_id')
     if (!((params.label ?: '').toString() ==~ /^[A-Za-z0-9]+$/)) {
         stopRun("label must be letters and digits, not '${params.label}'")
     }
-    requireChoice('publish_mode', ['copy', 'link', 'symlink'])
     requireFile('samplesheet')
     requireChoice('aligner', ['parabricks', 'bwameth'])
     requireChoice('start_from', ['raw', 'trimmed'])
@@ -118,27 +173,30 @@ def validateParameters() {
             stopRun("${k} must be empty or four integers A,B,C,D, not '${v}'")
         }
     }
-    requireFile('reference_fasta')
-    if (!(params.reference_fasta.toString() ==~ /.*\.fa$/)) {
-        stopRun("reference_fasta must end in .fa")
+    def fastaPath = referenceFastaPath()
+    if (!fastaPath || !file(fastaPath).isFile()) {
+        stopRun("the reference FASTA must exist (reference_fasta, or genomes_root with reference_name), not '${fastaPath}'")
     }
-    if (!file("${params.reference_fasta}.fai").isFile()) {
-        stopRun("${params.reference_fasta}.fai is missing")
+    if (!(fastaPath ==~ /.*\.fa$/)) {
+        stopRun("the reference FASTA must end in .fa, not '${fastaPath}'")
+    }
+    if (!file("${fastaPath}.fai").isFile()) {
+        stopRun("${fastaPath}.fai is missing")
     }
     if (!file(contigsTablePath()).isFile()) {
         stopRun("the contigs table ${contigsTablePath()} is missing")
     }
-    def idx = file(params.bwameth_index_dir.toString())
-    if (!idx.isDirectory()) {
-        stopRun("bwameth_index_dir must be a folder, not '${params.bwameth_index_dir}'")
+    def idx = file(indexDirPath() ?: '')
+    if (!indexDirPath() || !idx.isDirectory()) {
+        stopRun("the bwa-meth index must be a folder (bwameth_index_dir, or genomes_root with reference_name), not '${indexDirPath()}'")
     }
-    def faName = file(params.reference_fasta.toString()).name
+    def faName = file(fastaPath).name
     def idxFa = idx.resolve(faName)
     if (!idxFa.isFile()) {
         stopRun("${idx} has no ${faName}")
     }
-    if (idxFa.size() != file(params.reference_fasta.toString()).size()) {
-        stopRun("${idxFa} and ${params.reference_fasta} differ in size")
+    if (idxFa.size() != file(fastaPath).size()) {
+        stopRun("${idxFa} and ${fastaPath} differ in size")
     }
     ['', '.amb', '.ann', '.bwt', '.pac', '.sa'].each { s ->
         if (!idx.resolve("${faName}.bwameth.c2t${s}").isFile()) {
@@ -222,16 +280,30 @@ def checkResultsFolder(List samples) {
 }
 
 workflow {
-    validateParameters()
-    def samples = readSamplesheet(params.samplesheet.toString())
-    checkResultsFolder(samples)
+    validateCommon()
+    if (params.step == 'reference') {
+        validateReference()
+        def spikeinFiles = spikeinNames().collect { n -> file("${projectDir}/../references/spikeins/${n}.fa") }
+        log.info "${workflow.manifest.name} ${workflow.manifest.version}: reference ${params.reference_name} from ${params.genome_fasta}, spike-ins ${spikeinNames().join(', ') ?: 'none'}"
+        REFERENCE(
+            file(params.genome_fasta.toString()),
+            params.genome_contigs ? file(params.genome_contigs.toString()) : [],
+            file("${projectDir}/../references/spikeins/spikeins.tsv"),
+            spikeinFiles
+        )
+    }
+    else {
+        validateProcessing()
+        def samples = readSamplesheet(params.samplesheet.toString())
+        checkResultsFolder(samples)
 
-    def fasta = file(params.reference_fasta.toString())
-    def fai = file("${params.reference_fasta}.fai")
-    def contigs = file(contigsTablePath())
-    def index_dir = file(params.bwameth_index_dir.toString())
+        def fasta = file(referenceFastaPath())
+        def fai = file("${referenceFastaPath()}.fai")
+        def contigs = file(contigsTablePath())
+        def index_dir = file(indexDirPath())
 
-    log.info "${workflow.manifest.name} ${workflow.manifest.version}: run ${params.run_id}, ${samples.size()} samples, aligner ${params.aligner}, markdup ${params.markdup}, start_from ${params.start_from}, stop_after ${params.stop_after}"
+        log.info "${workflow.manifest.name} ${workflow.manifest.version}: run ${params.run_id}, ${samples.size()} samples, reference ${fasta}, aligner ${params.aligner}, markdup ${params.markdup}, start_from ${params.start_from}, stop_after ${params.stop_after}"
 
-    PROCESSING(channel.fromList(samples), fasta, fai, contigs, index_dir)
+        PROCESSING(channel.fromList(samples), fasta, fai, contigs, index_dir)
+    }
 }
