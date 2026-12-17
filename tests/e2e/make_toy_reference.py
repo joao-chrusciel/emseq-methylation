@@ -3,8 +3,8 @@
 
 The toy reference holds three contigs:
 
-phage_lambda    copied from the production FASTA (samtools faidx)
-plasmid_puc19c  copied from the production FASTA
+phage_lambda    the committed spike-in, references/spikeins/phage_lambda.fa
+plasmid_puc19c  the committed spike-in, references/spikeins/plasmid_puc19c.fa
 toy_decoy       a synthetic contig: seeded random sequence carrying, at
                 DECOY_COPY_AT, a copy of phage_lambda[COPY_START:COPY_END]
                 with complement substitutions (A<->T, C<->G) at a fixed
@@ -66,7 +66,7 @@ def write_fasta(path, records):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source-fasta", required=True)
+    parser.add_argument("--spikeins-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "references", "spikeins"))
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--seed", type=int, default=20261107)
     parser.add_argument("--copy-mutation-rate", type=float, default=0.025)
@@ -74,10 +74,12 @@ def main(argv=None):
     parser.add_argument("--bwameth", default="bwameth.py")
     args = parser.parse_args(argv)
     os.makedirs(os.path.join(args.out_dir, "BwamethIndex"), exist_ok=False)
-    text = subprocess.run([args.samtools, "faidx", args.source_fasta, "phage_lambda", "plasmid_puc19c"], check=True, stdout=subprocess.PIPE).stdout.decode()
-    recs = dict(fasta_records(text))
+    recs = {}
+    for name in ("phage_lambda", "plasmid_puc19c"):
+        with open(os.path.join(args.spikeins_dir, name + ".fa")) as fh:
+            recs.update(fasta_records(fh.read()))
     if set(recs) != {"phage_lambda", "plasmid_puc19c"} or len(recs["phage_lambda"]) != 48502 or len(recs["plasmid_puc19c"]) != 2686:
-        raise SystemExit("STOP the spike-in contigs extracted from %s are not lambda (48502) and pUC19 (2686)" % args.source_fasta)
+        raise SystemExit("STOP the spike-ins in %s are not lambda (48502) and pUC19 (2686)" % args.spikeins_dir)
     rnd = random.Random(args.seed)
     decoy, mutated = make_decoy(recs["phage_lambda"], args.copy_mutation_rate, rnd)
     fa = os.path.join(args.out_dir, "toy.fa")

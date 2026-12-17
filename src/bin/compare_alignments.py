@@ -40,10 +40,10 @@ merge       compares the primary records of three BAMs of the same trimmed
 The verdict is FAIL when the same-position share is below --min-same-position,
 the read-name sets differ, a checked SEQ does not match, a mapped primary
 record of the GPU or CPU run lacks AS or XS, or the -U check is below
---min-u17-agreement (or has no record to judge). Without
---min-u17-agreement, which is João's decision, the -U check is OPEN and so is
-the verdict when nothing else failed. Exit 0 for PASS, 1 for FAIL, 3 for OPEN.
-See docs/pipeline_notes.md#short-test.
+--min-u17-agreement (or has no record to judge). The script sets no default
+for --min-u17-agreement: without it the -U check is OPEN, and so is the
+verdict when nothing else failed. Exit 0 for PASS, 1 for FAIL, 3 for OPEN.
+See docs/pipeline_notes.md#gpu-cpu-comparison.
 """
 
 import argparse
@@ -375,7 +375,7 @@ def judge(c, gpu_stats, cpu_stats, min_same_position, min_u17_agreement):
         u_share = c["u_sensitive_gpu_as_u17"] / ns
         detail = "GPU agrees with -U 17 on %d of %d -U-sensitive records (%.6f); with -U 100 on %d" % (c["u_sensitive_gpu_as_u17"], ns, u_share, c["u_sensitive_gpu_as_u100"])
         if min_u17_agreement is None:
-            checks.append(("check_u17_applied", "OPEN", detail + "; minimum not set (João's decision)"))
+            checks.append(("check_u17_applied", "OPEN", detail + "; minimum not set"))
         else:
             checks.append(("check_u17_applied", "PASS" if u_share >= min_u17_agreement else "FAIL", detail + ", minimum %s" % min_u17_agreement))
     statuses = {s for _n, s, _d in checks}
@@ -462,7 +462,7 @@ def main(argv=None):
     mg.add_argument("--trimmed-r2", help="trimmed R2 FASTQ (gzip) for the orientation check")
     mg.add_argument("--orientation-records", type=int, default=100000)
     mg.add_argument("--min-same-position", type=share_arg, default=0.99)
-    mg.add_argument("--min-u17-agreement", type=share_arg, help="João's minimum share of -U-sensitive records where the GPU agrees with -U 17; without it the check is OPEN")
+    mg.add_argument("--min-u17-agreement", type=share_arg, help="minimum share of -U-sensitive records where the GPU agrees with -U 17; without it the check is OPEN")
     mg.add_argument("--filter-xs-over-as", type=int, default=0)
     mg.add_argument("--filter-dark-min-g-fraction", default="0.90")
     mg.add_argument("--filter-dark-min-leading-g", type=int, default=10)
