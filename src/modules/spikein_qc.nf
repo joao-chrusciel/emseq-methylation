@@ -1,5 +1,6 @@
 process SPIKEIN_QC {
     tag "${meta.id}"
+    label 'cpu_low'
     container params.container_tools
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 

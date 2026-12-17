@@ -1,6 +1,6 @@
 process COHORT_QC {
     tag "${params.run_id}"
-    label 'process_single'
+    label 'cpu_low'
     container params.container_tools
     publishDir "${params.results_root}/${params.run_id}", mode: params.publish_mode, failOnError: true
 

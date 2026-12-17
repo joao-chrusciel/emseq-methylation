@@ -29,9 +29,8 @@ def unpairedGate(P) {
 
 process PARABRICKS_FQ2BAM_METH {
     tag "${meta.id}"
+    label 'gpu'
     container params.container_parabricks
-    containerOptions '--nv'
-    maxForks 1
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}/aligned" }, mode: params.publish_mode, failOnError: true, enabled: params.stop_after == 'align'
 

@@ -1,5 +1,6 @@
 process PICARD_MARKDUPLICATES {
     tag "${meta.id}"
+    label 'memory_high'
     container params.container_picard
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 

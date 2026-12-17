@@ -1,5 +1,6 @@
 process METHYLDACKEL_EXTRACT {
     tag "${meta.id}"
+    label 'cpu_high'
     container params.container_methyldackel
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 

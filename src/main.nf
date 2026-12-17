@@ -13,7 +13,7 @@ def allowedParameters() {
         'md_min_mapq', 'md_min_phred', 'md_max_insert', 'md_nOT', 'md_nOB', 'md_threads',
         'container_parabricks', 'container_trimgalore', 'container_methyldackel', 'container_bwameth',
         'container_picard', 'container_samtools', 'container_tools',
-        'executor_cpus', 'executor_memory_gb',
+        'slurm_queue', 'slurm_gpu_queue', 'slurm_options', 'slurm_gpu_options',
     ] as Set
 }
 
@@ -37,6 +37,12 @@ def requireInt(String key, Integer min, Integer max = null) {
 def requireBool(String key) {
     if (!(params[key] instanceof Boolean)) {
         stopRun("${key} must be true or false, not '${params[key]}'")
+    }
+}
+
+def requireText(String key) {
+    if (!(params[key] instanceof CharSequence) || !params[key].toString().trim()) {
+        stopRun("${key} must name a container image, not '${params[key]}'")
     }
 }
 
@@ -94,8 +100,9 @@ def validateParameters() {
     requireInt('md_min_phred', 1)
     requireInt('md_max_insert', 1)
     requireInt('md_threads', 1)
-    requireInt('executor_cpus', 1)
-    requireInt('executor_memory_gb', 1)
+    def images = ['container_trimgalore', 'container_methyldackel', 'container_picard', 'container_samtools', 'container_tools']
+    images << (params.aligner == 'parabricks' ? 'container_parabricks' : 'container_bwameth')
+    images.each { k -> requireText(k) }
     def frac = params.filter_dark_min_g_fraction
     if (!(frac instanceof Number) || frac <= 0 || frac > 1) {
         stopRun("filter_dark_min_g_fraction must be a number in (0, 1], not '${frac}'")

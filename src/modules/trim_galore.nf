@@ -1,5 +1,6 @@
 process TRIM_GALORE {
     tag "${meta.id}"
+    label 'cpu_high'
     container params.container_trimgalore
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}/trimmed" }, mode: params.publish_mode, failOnError: true, enabled: params.stop_after == 'trim'

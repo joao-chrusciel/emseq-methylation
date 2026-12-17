@@ -1,5 +1,6 @@
 process SAMTOOLS_CRAM {
     tag "${meta.id}"
+    label 'cpu_mid'
     container params.container_samtools
     publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 

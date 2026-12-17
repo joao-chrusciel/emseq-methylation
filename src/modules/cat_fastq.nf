@@ -1,6 +1,6 @@
 process CAT_FASTQ {
     tag "${meta.id}"
-    label 'process_single'
+    label 'cpu_low'
     container params.container_tools
 
     input:

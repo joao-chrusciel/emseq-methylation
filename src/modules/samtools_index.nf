@@ -1,5 +1,6 @@
 process SAMTOOLS_INDEX {
     tag "${meta.id}"
+    label 'cpu_mid'
     container params.container_samtools
 
     input:
