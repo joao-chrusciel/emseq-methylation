@@ -1,16 +1,14 @@
 process DUP_COMPARE {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(aligned), path(aligned_bai)
-    tuple val(meta2), path(markdup), path(markdup_bai)
-    tuple val(meta3), path(drop)
+    tuple val(meta), path(aligned), path(aligned_bai), path(markdup), path(markdup_bai), path(drop)
 
     output:
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.dup_compare.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.dup_compare.tsv'), emit: versions
 
     script:
     def P = meta.prefix

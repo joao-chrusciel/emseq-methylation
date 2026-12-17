@@ -1,19 +1,18 @@
 process SAMTOOLS_CRAM {
     tag "${meta.id}"
     container params.container_samtools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(bam), path(bai)
-    tuple val(meta2), path(removed), path(removed_bai)
+    tuple val(meta), path(bam), path(bai), path(removed), path(removed_bai)
     path fasta
     path fai
 
     output:
     tuple val(meta), path("${meta.prefix}.cram"), path("${meta.prefix}.cram.crai"), emit: cram
     tuple val(meta), path(params.keep_removed ? "${meta.prefix}.removed.cram" : "${meta.id}.removed.cram"), path(params.keep_removed ? "${meta.prefix}.removed.cram.crai" : "${meta.id}.removed.cram.crai"), emit: removed
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.samtools_cram.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.samtools_cram.tsv'), emit: versions
 
     script:
     def P = meta.prefix

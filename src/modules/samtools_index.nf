@@ -7,7 +7,7 @@ process SAMTOOLS_INDEX {
 
     output:
     tuple val(meta), path(bam, includeInputs: true), path("${bam}.bai"), emit: bam
-    path 'versions.samtools_index.tsv', emit: versions
+    tuple val(meta), path('versions.samtools_index.tsv'), emit: versions
 
     script:
     """

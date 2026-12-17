@@ -1,0 +1,4 @@
+sample,fastq_1,fastq_2,library,lane
+S1,raw/S1_L001_R1.fastq.gz,raw/S1_L001_R2.fastq.gz,LIB1,L001
+S1,raw/S1_L002_R1.fastq.gz,raw/S1_L002_R2.fastq.gz,LIB1,L002
+S2,raw/S2_R1.fastq.gz,raw/S2_R2.fastq.gz,,

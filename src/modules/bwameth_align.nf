@@ -1,8 +1,8 @@
 process BWAMETH_ALIGN {
     tag "${meta.id}"
     container params.container_bwameth
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
-    publishDir "${params.outdir}/aligned", mode: 'link', failOnError: true, enabled: params.stop_after == 'align'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}/aligned" }, mode: params.publish_mode, failOnError: true, enabled: params.stop_after == 'align'
 
     input:
     tuple val(meta), path(r1), path(r2)
@@ -11,8 +11,8 @@ process BWAMETH_ALIGN {
 
     output:
     tuple val(meta), path("${meta.id}.aligned.bam"), path("${meta.id}.aligned.bam.bai"), emit: bam
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.bwameth.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.bwameth.tsv'), emit: versions
 
     script:
     def P = meta.prefix

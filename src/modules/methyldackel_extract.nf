@@ -1,7 +1,7 @@
 process METHYLDACKEL_EXTRACT {
     tag "${meta.id}"
     container params.container_methyldackel
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
     tuple val(meta), path(bam), path(bai)
@@ -10,9 +10,9 @@ process METHYLDACKEL_EXTRACT {
 
     output:
     tuple val(meta), path("${meta.prefix}.CpG.bedGraph.gz"), path("${meta.prefix}.CHG.bedGraph.gz"), path("${meta.prefix}.CHH.bedGraph.gz"), emit: bedgraphs
-    path "${meta.id}.calls_fingerprint.tsv", emit: fingerprint
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.methyldackel_extract.tsv', emit: versions
+    tuple val(meta), path("${meta.id}.calls_fingerprint.tsv"), emit: fingerprint
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.methyldackel_extract.tsv'), emit: versions
 
     script:
     def P = meta.prefix

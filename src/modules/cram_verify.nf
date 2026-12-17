@@ -1,20 +1,17 @@
 process CRAM_VERIFY {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(bam), path(bai)
-    tuple val(meta2), path(removed), path(removed_bai)
-    tuple val(meta3), path(cram), path(crai)
-    tuple val(meta4), path(removed_cram), path(removed_crai)
+    tuple val(meta), path(bam), path(bai), path(removed), path(removed_bai), path(cram), path(crai), path(removed_cram), path(removed_crai)
     path fasta
     path fai
 
     output:
     tuple val(meta), path("${meta.prefix}.cram_check.tsv"), emit: check
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.cram_verify.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.cram_verify.tsv'), emit: versions
 
     script:
     def P = meta.prefix

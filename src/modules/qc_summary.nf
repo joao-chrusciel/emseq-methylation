@@ -1,19 +1,16 @@
 process QC_SUMMARY {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(tg_r1_json), path(tg_r2_json)
-    tuple val(meta2), path(aligned_flagstat), path(flagstat), path(idxstats)
-    tuple val(meta3), path(filter_counts)
-    tuple val(meta4), path(cram_check)
-    tuple val(meta5), path(contig_calls)
+    tuple val(meta), path(tg_r1_json), path(tg_r2_json), path(aligned_flagstat), path(flagstat), path(idxstats), path(filter_counts), path(cram_check), path(contig_calls)
     path contigs
 
     output:
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.qc_summary.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.qc_summary.tsv"), emit: summary
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.qc_summary.tsv'), emit: versions
 
     script:
     def P = meta.prefix

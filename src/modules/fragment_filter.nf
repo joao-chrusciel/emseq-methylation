@@ -1,7 +1,7 @@
 process FRAGMENT_FILTER {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
     tuple val(meta), path(bam), path(bai)
@@ -11,8 +11,8 @@ process FRAGMENT_FILTER {
     tuple val(meta), path("${meta.id}.removed.bam"), path("${meta.id}.removed.bam.bai"), emit: removed
     tuple val(meta), path("${meta.id}.drop_qnames.txt"), emit: drop
     tuple val(meta), path("${meta.prefix}.filter_counts.tsv"), emit: counts
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.fragment_filter.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.fragment_filter.tsv'), emit: versions
 
     script:
     def P = meta.prefix

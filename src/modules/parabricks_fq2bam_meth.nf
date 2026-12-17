@@ -17,7 +17,7 @@ def pbrunArguments(meta, r1, r2, index_dir, fasta_name) {
         low,
         monitor,
         "--tmp-dir \"\$PWD/pbtmp\"",
-    ].findAll { it }.join(' \\\n        ')
+    ].findAll { s -> s }.join(' \\\n        ')
 }
 
 def unpairedGate(P) {
@@ -32,8 +32,8 @@ process PARABRICKS_FQ2BAM_METH {
     container params.container_parabricks
     containerOptions '--nv'
     maxForks 1
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
-    publishDir "${params.outdir}/aligned", mode: 'link', failOnError: true, enabled: params.stop_after == 'align'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}/aligned" }, mode: params.publish_mode, failOnError: true, enabled: params.stop_after == 'align'
 
     input:
     tuple val(meta), path(r1), path(r2)
@@ -42,8 +42,8 @@ process PARABRICKS_FQ2BAM_METH {
 
     output:
     tuple val(meta), path("${meta.id}.aligned.bam"), path("${meta.id}.aligned.bam.bai"), emit: bam
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.parabricks.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.parabricks.tsv'), emit: versions
     path 'cuda_env.txt', emit: cuda
 
     script:

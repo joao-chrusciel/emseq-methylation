@@ -1,18 +1,15 @@
 process PACKAGE_MANIFEST {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    val meta
-    path package_files, stageAs: 'pkg/*'
-    path version_files, stageAs: 'versions/*'
-    path calls_fingerprint
+    tuple val(meta), path(package_files, stageAs: 'pkg/*'), path(version_files, stageAs: 'versions/*'), path(calls_fingerprint)
 
     output:
-    path "${meta.prefix}.versions.tsv", emit: versions
-    path "${meta.prefix}.fingerprint.tsv", emit: fingerprint
-    path "${meta.prefix}.contents.tsv", emit: contents
+    tuple val(meta), path("${meta.prefix}.versions.tsv"), emit: versions
+    tuple val(meta), path("${meta.prefix}.fingerprint.tsv"), emit: fingerprint
+    tuple val(meta), path("${meta.prefix}.contents.tsv"), emit: contents
 
     script:
     """

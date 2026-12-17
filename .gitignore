@@ -50,3 +50,5 @@ Thumbs.db
 !references/samplesheet_template.csv
 !tests/data/samplesheet_test.csv
 !references/spikeins/*.fa
+!tests/data/raw/*.fastq.gz
+!tests/data/reference/**

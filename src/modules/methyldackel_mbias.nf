@@ -1,7 +1,7 @@
 process METHYLDACKEL_MBIAS {
     tag "${meta.id}"
     container params.container_methyldackel
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
     tuple val(meta), path(bam), path(bai)
@@ -9,8 +9,8 @@ process METHYLDACKEL_MBIAS {
     path fai
 
     output:
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.methyldackel_mbias.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.methyldackel_mbias.tsv'), emit: versions
 
     script:
     def P = meta.prefix

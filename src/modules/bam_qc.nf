@@ -1,16 +1,15 @@
 process BAM_QC {
     tag "${meta.id}"
     container params.container_samtools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(aligned), path(aligned_bai)
-    tuple val(meta2), path(bam), path(bai)
+    tuple val(meta), path(aligned), path(aligned_bai), path(bam), path(bai)
 
     output:
     tuple val(meta), path("${meta.prefix}.aligned.flagstat.txt"), path("${meta.prefix}.flagstat.txt"), path("${meta.prefix}.idxstats.tsv"), emit: stats
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.bam_qc.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.bam_qc.tsv'), emit: versions
 
     script:
     def P = meta.prefix

@@ -1,16 +1,15 @@
 process SPIKEIN_QC {
     tag "${meta.id}"
     container params.container_tools
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
-    tuple val(meta), path(cpg), path(chg), path(chh)
-    tuple val(meta2), path(aligned_flagstat), path(flagstat), path(idxstats)
+    tuple val(meta), path(cpg), path(chg), path(chh), path(aligned_flagstat), path(flagstat), path(idxstats)
 
     output:
     tuple val(meta), path("${meta.prefix}.contig_calls.tsv"), emit: contig_calls
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.spikein_qc.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.spikein_qc.tsv'), emit: versions
 
     script:
     def P = meta.prefix

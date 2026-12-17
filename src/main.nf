@@ -1,22 +1,8 @@
-include { TRIM_GALORE } from './modules/trim_galore'
-include { PARABRICKS_FQ2BAM_METH } from './modules/parabricks_fq2bam_meth'
-include { BWAMETH_ALIGN } from './modules/bwameth_align'
-include { FRAGMENT_FILTER } from './modules/fragment_filter'
-include { PICARD_MARKDUPLICATES } from './modules/picard_markduplicates'
-include { SAMTOOLS_INDEX } from './modules/samtools_index'
-include { METHYLDACKEL_EXTRACT } from './modules/methyldackel_extract'
-include { METHYLDACKEL_MBIAS } from './modules/methyldackel_mbias'
-include { SAMTOOLS_CRAM } from './modules/samtools_cram'
-include { CRAM_VERIFY } from './modules/cram_verify'
-include { BAM_QC } from './modules/bam_qc'
-include { SPIKEIN_QC } from './modules/spikein_qc'
-include { DUP_COMPARE } from './modules/dup_compare'
-include { QC_SUMMARY } from './modules/qc_summary'
-include { PACKAGE_MANIFEST } from './modules/package_manifest'
+include { PROCESSING } from './sub_workflows/PROCESSING'
 
 def allowedParameters() {
     return [
-        'sample', 'library', 'reads_1', 'reads_2', 'members_1', 'members_2', 'outdir', 'label',
+        'samplesheet', 'run_id', 'results_root', 'publish_mode', 'label',
         'reference_fasta', 'bwameth_index_dir', 'aligner', 'start_from', 'stop_after',
         'trim_quality', 'trim_length', 'trim_clip_r2', 'trim_three_prime_clip_r1', 'trim_adapter',
         'trim_poly_g', 'trim_cores', 'trim_compression', 'trim_fastqc',
@@ -27,7 +13,7 @@ def allowedParameters() {
         'md_min_mapq', 'md_min_phred', 'md_max_insert', 'md_nOT', 'md_nOB', 'md_threads',
         'container_parabricks', 'container_trimgalore', 'container_methyldackel', 'container_bwameth',
         'container_picard', 'container_samtools', 'container_tools',
-        'executor_cpus', 'executor_memory_gb', 'test_mode',
+        'executor_cpus', 'executor_memory_gb',
     ] as Set
 }
 
@@ -66,32 +52,18 @@ def contigsTablePath() {
 }
 
 def validateParameters() {
-    def unknown = params.keySet().findAll { !(it in allowedParameters()) }
+    def unknown = params.keySet().findAll { k -> !(k in allowedParameters()) }
     if (unknown) {
         stopRun("unknown parameters: ${unknown.sort().join(', ')}")
     }
-    requireBool('test_mode')
-    def samplePattern = /^[A-Za-z][A-Za-z0-9_-]*$/
-    if (!((params.sample ?: '').toString() ==~ samplePattern)) {
-        stopRun("sample must match ${samplePattern}, not '${params.sample}'")
-    }
-    if (!((params.library ?: '').toString() ==~ /^[A-Za-z0-9_.-]+$/)) {
-        stopRun("library must be a library identifier (letters, digits, '_', '.', '-'), not '${params.library}'")
+    if (!((params.run_id ?: '').toString() ==~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/)) {
+        stopRun("run_id must start with a letter or digit and use only letters, digits, '_', '.' or '-', not '${params.run_id}'")
     }
     if (!((params.label ?: '').toString() ==~ /^[A-Za-z0-9]+$/)) {
         stopRun("label must be letters and digits, not '${params.label}'")
     }
-    if (!params.outdir || !params.outdir.toString().startsWith('/')) {
-        stopRun("outdir must be an absolute path, not '${params.outdir}'")
-    }
-    if (file("${params.outdir}/package/SHA256SUMS").exists()) {
-        stopRun("${params.outdir}/package is sealed (SHA256SUMS); nothing is published into a sealed package")
-    }
-    ['package', 'trimmed', 'aligned'].each { sub ->
-        if (file("${params.outdir}/${sub}").exists() && !workflow.resume) {
-            stopRun("${params.outdir}/${sub} exists; a new launch never publishes into an existing folder (resume the interrupted run with -resume, or give a new outdir)")
-        }
-    }
+    requireChoice('publish_mode', ['copy', 'link', 'symlink'])
+    requireFile('samplesheet')
     requireChoice('aligner', ['parabricks', 'bwameth'])
     requireChoice('start_from', ['raw', 'trimmed'])
     requireChoice('stop_after', ['trim', 'align', 'none'])
@@ -104,7 +76,7 @@ def validateParameters() {
     if (params.aligner == 'bwameth' && params.markdup != 'picard') {
         stopRun("markdup ${params.markdup} needs Parabricks duplicate flags; with aligner bwameth use markdup picard")
     }
-    ['trim_fastqc', 'pb_low_memory', 'pb_monitor_usage', 'filter_enabled', 'keep_removed'].each { requireBool(it) }
+    ['trim_fastqc', 'pb_low_memory', 'pb_monitor_usage', 'filter_enabled', 'keep_removed'].each { k -> requireBool(k) }
     requireInt('trim_quality', 0, 60)
     requireInt('trim_length', 1)
     requireInt('trim_clip_r2', 0)
@@ -134,21 +106,6 @@ def validateParameters() {
             stopRun("${k} must be empty or four integers A,B,C,D, not '${v}'")
         }
     }
-    requireFile('reads_1')
-    requireFile('reads_2')
-    if (file(params.reads_1.toString()).name == file(params.reads_2.toString()).name) {
-        stopRun("reads_1 and reads_2 must have different file names")
-    }
-    ['reads_1', 'reads_2'].each { k ->
-        if (!(params[k].toString() ==~ /.*\.(fq|fastq)\.gz$/)) {
-            stopRun("${k} must be a gzip FASTQ ending in .fq.gz or .fastq.gz, not '${params[k]}'")
-        }
-    }
-    ['members_1', 'members_2'].each { k ->
-        if (params[k] && !file(params[k].toString()).isFile()) {
-            stopRun("${k} must be empty or name an existing file, not '${params[k]}'")
-        }
-    }
     requireFile('reference_fasta')
     if (!(params.reference_fasta.toString() ==~ /.*\.fa$/)) {
         stopRun("reference_fasta must end in .fa")
@@ -176,97 +133,93 @@ def validateParameters() {
             stopRun("${idx} has no ${faName}.bwameth.c2t${s}")
         }
     }
-    ['container_parabricks', 'container_trimgalore', 'container_methyldackel', 'container_bwameth',
-     'container_picard', 'container_samtools', 'container_tools'].each { requireFile(it) }
+}
+
+
+def readSamplesheet(String path) {
+    def text = file(path).text.replace('\uFEFF', '').replace('\r\n', '\n').replace('\r', '\n')
+    def lines = text.split('\n').findAll { line -> line.trim() }
+    if (lines.size() < 2) {
+        stopRun("the samplesheet ${path} has no sample rows")
+    }
+    def header = lines[0].split(',', -1).collect { h -> h.trim() }
+    def required = ['sample', 'fastq_1', 'fastq_2']
+    def optional = ['library', 'lane']
+    def missing = required.findAll { h -> !(h in header) }
+    def extra = header.findAll { h -> !(h in required + optional) }
+    if (missing || extra || header.toSet().size() != header.size()) {
+        stopRun("the samplesheet header must be sample,fastq_1,fastq_2 with optional library and lane columns, not '${lines[0]}'")
+    }
+    def base = file(path).parent
+    def rows = []
+    lines.drop(1).eachWithIndex { line, i ->
+        def cells = line.split(',', -1).collect { c -> c.trim() }
+        if (cells.size() != header.size()) {
+            stopRun("samplesheet row ${i + 2} has ${cells.size()} fields, the header has ${header.size()}")
+        }
+        def row = [header, cells].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        def sample = row.sample
+        if (!(sample ==~ /^[A-Za-z][A-Za-z0-9_-]*$/) || sample in ['pipeline_info']) {
+            stopRun("samplesheet row ${i + 2}: sample must start with a letter and use only letters, digits, '_' or '-', not '${sample}'")
+        }
+        def reads = ['fastq_1', 'fastq_2'].collect { k ->
+            def v = row[k]
+            if (!(v ==~ /.*\.(fq|fastq)\.gz$/)) {
+                stopRun("samplesheet row ${i + 2}: ${k} must be a gzip FASTQ ending in .fq.gz or .fastq.gz, not '${v}'")
+            }
+            def f = v.startsWith('/') || v ==~ /^[a-z]+:\/\/.*/ ? file(v) : base.resolve(v)
+            if (!f.exists()) {
+                stopRun("samplesheet row ${i + 2}: ${k} names a missing file, '${v}'")
+            }
+            f
+        }
+        if (reads[0].name == reads[1].name) {
+            stopRun("samplesheet row ${i + 2}: fastq_1 and fastq_2 must have different file names")
+        }
+        def library = row.library ?: sample
+        if (!(library ==~ /^[A-Za-z0-9_.-]+$/)) {
+            stopRun("samplesheet row ${i + 2}: library must use only letters, digits, '_', '.' or '-', not '${library}'")
+        }
+        rows << [sample: sample, library: library, lane: row.lane ?: '', r1: reads[0], r2: reads[1], line: i + 2]
+    }
+    def bySample = rows.groupBy { r -> r.sample }
+    bySample.each { sample, rs ->
+        if (rs.collect { r -> r.library }.unique().size() > 1) {
+            stopRun("sample ${sample} has more than one library in the samplesheet")
+        }
+        if (rs.collect { r -> r.lane }.unique().size() != rs.size()) {
+            stopRun("sample ${sample} has more than one row with the same lane; give each row of a sample its own lane")
+        }
+    }
+    return bySample.collect { sample, rs ->
+        def sorted = rs.sort { a, b -> a.lane <=> b.lane ?: a.line <=> b.line }
+        def meta = [id: sample, prefix: "${sample}.${params.label}".toString(), library: sorted[0].library]
+        [meta, sorted.collect { r -> r.r1 }, sorted.collect { r -> r.r2 }]
+    }
+}
+
+def checkResultsFolder(List samples) {
+    if (workflow.resume) {
+        return
+    }
+    def runDir = file("${params.results_root}/${params.run_id}")
+    def taken = samples.collect { s -> s[0].id }.findAll { id -> runDir.resolve(id).exists() }
+    if (taken) {
+        stopRun("${runDir} already holds ${taken.join(', ')}; a new launch never publishes into an existing sample folder (resume with -resume, or give a new run_id)")
+    }
 }
 
 workflow {
     validateParameters()
+    def samples = readSamplesheet(params.samplesheet.toString())
+    checkResultsFolder(samples)
 
-    def meta = [id: params.sample.toString(), prefix: "${params.sample}.${params.label}".toString(), library: params.library.toString()]
     def fasta = file(params.reference_fasta.toString())
     def fai = file("${params.reference_fasta}.fai")
     def contigs = file(contigsTablePath())
     def index_dir = file(params.bwameth_index_dir.toString())
-    def fasta_name = fasta.name
 
-    log.info "emseq-realign ${workflow.manifest.version}: sample ${meta.id}, label ${params.label}, aligner ${params.aligner}, markdup ${params.markdup}, start_from ${params.start_from}, stop_after ${params.stop_after}"
+    log.info "${workflow.manifest.name} ${workflow.manifest.version}: run ${params.run_id}, ${samples.size()} samples, aligner ${params.aligner}, markdup ${params.markdup}, start_from ${params.start_from}, stop_after ${params.stop_after}"
 
-    ch_input = Channel.of([meta, file(params.reads_1.toString()), file(params.reads_2.toString())])
-    ch_versions = Channel.empty()
-    ch_pkg = Channel.empty()
-
-    if (params.start_from == 'raw') {
-        TRIM_GALORE(ch_input)
-        ch_trimmed = TRIM_GALORE.out.reads
-        ch_versions = ch_versions.mix(TRIM_GALORE.out.versions)
-        ch_pkg = ch_pkg.mix(TRIM_GALORE.out.pkg)
-    } else {
-        ch_trimmed = ch_input
-    }
-
-    if (params.stop_after != 'trim') {
-        if (params.aligner == 'parabricks') {
-            PARABRICKS_FQ2BAM_METH(ch_trimmed, index_dir, fasta_name)
-            ch_aligned = PARABRICKS_FQ2BAM_METH.out.bam
-            ch_versions = ch_versions.mix(PARABRICKS_FQ2BAM_METH.out.versions)
-            ch_pkg = ch_pkg.mix(PARABRICKS_FQ2BAM_METH.out.pkg)
-        } else {
-            BWAMETH_ALIGN(ch_trimmed, index_dir, fasta_name)
-            ch_aligned = BWAMETH_ALIGN.out.bam
-            ch_versions = ch_versions.mix(BWAMETH_ALIGN.out.versions)
-            ch_pkg = ch_pkg.mix(BWAMETH_ALIGN.out.pkg)
-        }
-    }
-
-    if (params.stop_after == 'none') {
-        FRAGMENT_FILTER(ch_aligned)
-        ch_versions = ch_versions.mix(FRAGMENT_FILTER.out.versions)
-        ch_pkg = ch_pkg.mix(FRAGMENT_FILTER.out.pkg)
-
-        if (params.markdup == 'parabricks') {
-            ch_final = FRAGMENT_FILTER.out.bam
-        } else {
-            PICARD_MARKDUPLICATES(FRAGMENT_FILTER.out.bam)
-            SAMTOOLS_INDEX(PICARD_MARKDUPLICATES.out.bam)
-            ch_final = SAMTOOLS_INDEX.out.bam
-            ch_versions = ch_versions.mix(PICARD_MARKDUPLICATES.out.versions, SAMTOOLS_INDEX.out.versions)
-            ch_pkg = ch_pkg.mix(PICARD_MARKDUPLICATES.out.pkg)
-        }
-
-        if (params.markdup == 'both') {
-            DUP_COMPARE(ch_aligned, ch_final, FRAGMENT_FILTER.out.drop)
-            ch_versions = ch_versions.mix(DUP_COMPARE.out.versions)
-            ch_pkg = ch_pkg.mix(DUP_COMPARE.out.pkg)
-        }
-
-        METHYLDACKEL_EXTRACT(ch_final, fasta, fai)
-        METHYLDACKEL_MBIAS(ch_final, fasta, fai)
-        SAMTOOLS_CRAM(ch_final, FRAGMENT_FILTER.out.removed, fasta, fai)
-        CRAM_VERIFY(ch_final, FRAGMENT_FILTER.out.removed, SAMTOOLS_CRAM.out.cram, SAMTOOLS_CRAM.out.removed, fasta, fai)
-        BAM_QC(ch_aligned, ch_final)
-        SPIKEIN_QC(METHYLDACKEL_EXTRACT.out.bedgraphs, BAM_QC.out.stats)
-        QC_SUMMARY(TRIM_GALORE.out.json, BAM_QC.out.stats, FRAGMENT_FILTER.out.counts, CRAM_VERIFY.out.check, SPIKEIN_QC.out.contig_calls, contigs)
-
-        ch_versions = ch_versions.mix(
-            METHYLDACKEL_EXTRACT.out.versions,
-            METHYLDACKEL_MBIAS.out.versions,
-            SAMTOOLS_CRAM.out.versions,
-            CRAM_VERIFY.out.versions,
-            BAM_QC.out.versions,
-            SPIKEIN_QC.out.versions,
-            QC_SUMMARY.out.versions
-        )
-        ch_pkg = ch_pkg.mix(
-            METHYLDACKEL_EXTRACT.out.pkg,
-            METHYLDACKEL_MBIAS.out.pkg,
-            SAMTOOLS_CRAM.out.pkg,
-            CRAM_VERIFY.out.pkg,
-            BAM_QC.out.pkg,
-            SPIKEIN_QC.out.pkg,
-            QC_SUMMARY.out.pkg
-        )
-
-        PACKAGE_MANIFEST(meta, ch_pkg.collect(), ch_versions.collect(), METHYLDACKEL_EXTRACT.out.fingerprint)
-    }
+    PROCESSING(channel.fromList(samples), fasta, fai, contigs, index_dir)
 }

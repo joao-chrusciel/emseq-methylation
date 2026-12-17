@@ -1,8 +1,8 @@
 process TRIM_GALORE {
     tag "${meta.id}"
     container params.container_trimgalore
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
-    publishDir "${params.outdir}/trimmed", mode: 'link', failOnError: true, enabled: params.stop_after == 'trim'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*", enabled: params.stop_after == 'none'
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}/trimmed" }, mode: params.publish_mode, failOnError: true, enabled: params.stop_after == 'trim'
 
     input:
     tuple val(meta), path(r1), path(r2)
@@ -10,8 +10,8 @@ process TRIM_GALORE {
     output:
     tuple val(meta), path("${meta.id}_val_1.fq.gz"), path("${meta.id}_val_2.fq.gz"), emit: reads
     tuple val(meta), path("${meta.prefix}.R1.trimming_report.json"), path("${meta.prefix}.R2.trimming_report.json"), emit: json
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.trim_galore.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.trim_galore.tsv'), emit: versions
 
     script:
     def P = meta.prefix

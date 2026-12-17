@@ -1,15 +1,15 @@
 process PICARD_MARKDUPLICATES {
     tag "${meta.id}"
     container params.container_picard
-    publishDir "${params.outdir}/package", mode: 'link', failOnError: true, pattern: "*.${params.label}.*"
+    publishDir path: { "${params.results_root}/${params.run_id}/${meta.id}" }, mode: params.publish_mode, failOnError: true, pattern: "*.${params.label}.*"
 
     input:
     tuple val(meta), path(bam), path(bai)
 
     output:
     tuple val(meta), path("${meta.id}.markdup.bam"), emit: bam
-    path "${meta.prefix}.*", emit: pkg
-    path 'versions.picard.tsv', emit: versions
+    tuple val(meta), path("${meta.prefix}.*"), emit: pkg
+    tuple val(meta), path('versions.picard.tsv'), emit: versions
 
     script:
     def P = meta.prefix
