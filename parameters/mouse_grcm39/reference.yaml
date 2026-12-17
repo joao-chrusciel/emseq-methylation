@@ -1,0 +1,4 @@
+step: "reference"
+reference_name: "GRCm39_ens116_ucsc_lambda_puc19"
+genome_contigs: "references/genome_contigs/GRCm39_ensembl_to_ucsc.tsv"
+spikeins: "phage_lambda,plasmid_puc19c"

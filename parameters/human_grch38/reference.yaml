@@ -1,0 +1,3 @@
+step: "reference"
+reference_name: "GRCh38_ens116_lambda_puc19"
+spikeins: "phage_lambda,plasmid_puc19c"

@@ -1,0 +1,12 @@
+step: "processing"
+reference_name: "GRCm39_ens116_ucsc_lambda_puc19"
+aligner: "bwameth"
+markdup: "picard"
+trim_quality: 20
+trim_length: 20
+trim_clip_r2: 15
+trim_three_prime_clip_r1: 10
+filter_enabled: true
+md_min_mapq: 10
+md_min_phred: 5
+calls_check_skip: "chrY"
