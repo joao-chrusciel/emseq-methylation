@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NXF_VER: 26.10.7
+  NXF_ANSI_LOG: false
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest
+      - run: python -m pytest -q -W error::DeprecationWarning tests/unit
+
+  nextflow:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install nextflow
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o "$HOME/bin/nextflow" "https://github.com/nextflow-io/nextflow/releases/download/v${NXF_VER}/nextflow-${NXF_VER}-dist"
+          chmod +x "$HOME/bin/nextflow"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: lint
+        run: nextflow lint src/
+      - name: stub, processing
+        run: |
+          nextflow run src/main.nf -profile test -stub-run -w work/processing
+          test -s tests/results/test_run/qc_summary_test_run.tsv
+          test -d tests/results/test_run/S1 && test -d tests/results/test_run/S2
+      - name: stub, reference
+        run: |
+          nextflow run src/main.nf -profile test -stub-run -w work/reference --step reference
+          test -f tests/results/genomes/test_reference/SHA256SUMS
+      - name: stub, Parabricks in the three duplicate marking modes
+        run: |
+          for mode in both parabricks picard; do
+            rm -rf tests/results "work/pb_${mode}"
+            nextflow run src/main.nf -profile test,stub -stub-run -w "work/pb_${mode}" --markdup "$mode"
+            python tests/e2e/check_stub.py --sample-dir tests/results/test_run/S1 --work-dir "work/pb_${mode}" --prefix S1.emseq --sample S1 --markdup "$mode" --samples 2
+          done
+      - name: stub, example parameter files
+        run: |
+          for f in parameters/*/*.yaml; do
+            rm -rf tests/results
+            nextflow run src/main.nf -profile test -stub-run -w work/params -params-file "$f"
+          done
+      - name: refusals
+        run: |
+          rm -rf tests/results
+          if nextflow run src/main.nf -profile test -stub-run -w work/refuse --not_a_parameter 1; then exit 1; fi
+          if nextflow run src/main.nf -profile test -stub-run -w work/refuse --markdup both; then exit 1; fi
+          test -z "$(find work/refuse -mindepth 2 -maxdepth 2 -type d 2>/dev/null)"

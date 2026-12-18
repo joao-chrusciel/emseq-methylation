@@ -1,0 +1,3 @@
+name	accession	length	md5	sha256	description
+phage_lambda	J02459.1	48502	509bdb356475a21077713babc47a4a35	36432a40f602258d19ae7c8152ddbc30390b559f2859c01d7047c77b048c71b3	Escherichia phage Lambda, complete genome (unmethylated control)
+plasmid_puc19c	L09137.2	2686	e3fd8dcf4d7cc8184dd30ee99662188b	8a205af08518dae1b0045c7b098986dca18824ef654e75233603602ab89cad04	Cloning vector pUC19c, complete sequence (CpG-methylated control)

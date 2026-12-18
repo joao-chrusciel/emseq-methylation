@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "bin"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "src", "bin"))
 
 import emseq_sam
 import spikein_qc as sq

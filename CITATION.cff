@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this pipeline, please cite it using the metadata below and cite the tools it runs (see the README)."
+title: "emseq-methylation: a Nextflow pipeline for EM-seq methylation calls with verified archives and integrity checks"
+type: software
+authors:
+  - family-names: Chrusciel
+    given-names: João Henrique
+    orcid: "https://orcid.org/0000-0003-3928-0831"
+    affiliation: "Pontifícia Universidade Católica do Rio Grande do Sul (PUCRS)"
+repository-code: "https://github.com/joao-chrusciel/emseq-methylation"
+license: MIT
+version: 0.1.0dev
+keywords:
+  - nextflow
+  - EM-seq
+  - DNA methylation
+  - bwa-meth
+  - MethylDackel
+  - NVIDIA Parabricks

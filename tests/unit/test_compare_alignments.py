@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "..", "bin"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "src", "bin"))
 
 import compare_alignments as ca
 import emseq_sam
