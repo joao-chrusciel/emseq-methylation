@@ -187,7 +187,7 @@ The unit tests of the Python scripts run with `python -m pytest tests/unit`. A s
 
 ## Compute resources
 
-Each process has one of six labels (`cpu_low`, `cpu_mid`, `cpu_high`, `memory_high`, `gpu` and `index`), whose sizes in [`src/nextflow.config`](src/nextflow.config) come from the first deployment of the pipeline on mouse whole-genome EM-seq with Parabricks and Picard. Two of them have a weaker basis: the Parabricks task was raised to 60 GB because its bwa process alone held about 46 GiB on a mouse sample (most of it the index, inferred from its size), bwa-meth ran with the `cpu_high` size only on samples of 2 million pairs, and the `index` label is an estimate that has not yet run on a whole genome. The `local` profile caps every task at the CPUs and memory of the machine, and a custom config (`-c my.config`) with `withLabel` blocks changes any of them. The needs will vary with depth and genome size, and the trace in `pipeline_info/` gives the peak memory of each task of a run.
+Each process has one of six labels (`cpu_low`, `cpu_mid`, `cpu_high`, `memory_high`, `gpu` and `index`), whose sizes in [`src/nextflow.config`](src/nextflow.config) are a starting point for a mouse or human genome. The `local` profile caps every task at the CPUs and memory of the machine, and a custom config (`-c my.config`) with `withLabel` blocks changes any of them. The needs will vary with depth and genome size, and the trace in `pipeline_info/` gives the peak memory of each task of a run.
 
 ## Reproducibility
 

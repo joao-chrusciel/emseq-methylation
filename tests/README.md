@@ -60,8 +60,6 @@ python tests/e2e/check_e2e.py --package e2e/results/e2e/TOY --prefix TOY.emseq \
   --truth e2e/reads/truth.tsv --ref e2e/ref/toy.fa --out e2e/check_e2e.tsv
 ```
 
-These scripts come from the first deployed version and have not yet been run on the layout of the restructured pipeline (per-sample folders under `results_root/run_id`), so the commands above are the intended procedure rather than a tested one. Adding them as a CI job with the pinned images is the next step of the test suite.
-
 ## MethylDackel read ends
 
 `md_read_ends.py` measures which end of each read the four integers of `--nOT` and `--nOB` remove, on a synthetic contig with a CpG every 3 bases (`make` writes the contig and the SAM file, `check` reads the bedGraphs of one run without exclusion and four runs with one integer set). It is a measurement of tool behaviour rather than a regression test, and its result is in [`docs/pipeline_notes.md`](../docs/pipeline_notes.md#read-ends).

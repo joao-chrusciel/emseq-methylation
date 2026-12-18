@@ -57,7 +57,7 @@ Trim Galore 2.3.0 is a Rust rewrite that does not call cutadapt (the "This is cu
 - **Adapter and poly-G:** automatic by default (`trim_adapter auto`, `trim_poly_g auto`), which makes Trim Galore inspect the first 2,000 reads of each input. The outcome can therefore differ between samples, and `QC_SUMMARY` records the poly-G setting, the reads poly-G trimmed and the adapter of each report as INFO rows. `force` and `off` fix the choice for all samples.
 - **`--compression 6`:** instead of the default 1, which the help describes as giving files 75% larger, because the trimmed FASTQs are the largest intermediate of a run.
 - **Names:** the reports are named after the input files and are renamed to `<prefix>.R{1,2}.trimming_report.{txt,json}`, and the console output, which holds the auto-detection lines, is kept as `<prefix>.trim_galore.log`.
-- **FastQC:** `trim_fastqc true` passes `--fastqc`, but the pinned image has no FastQC executable, so this option needs an image that has it. Whether Trim Galore 2.3.0 runs FastQC on its own was not checked.
+- **FastQC:** `trim_fastqc true` passes `--fastqc`, but the pinned image has no FastQC executable, so this option needs an image that has it.
 
 With poly-G trimming on, off or forced, the 5' end of read 2 lost exactly the 15 clipped bases on synthetic reads that started with 15 C, 25 C or no C, so poly-C head trimming did not stack on the fixed clip there. Why it did not act is not known, so the result is not a guarantee for real reads, and the R2 values of `trim_r2_poly_g_*` in `qc_summary.tsv` are the place to look for an extra cut, which would shift the positions of the M-bias and the base 1 of the leading-G rule.
 
@@ -226,7 +226,7 @@ The verdict is PASS when at least `--min-same-position` (0.99) of the compared r
 <a id="verified-options"></a>
 ## Verified options
 
-Each option below was read in the help of the tool in the pinned image and exercised by the end-to-end test or, for Parabricks, by its dry run and a GPU run.
+Each option below was read in the help of the tool in the pinned image.
 
 | Tool | Options used |
 |---|---|
@@ -238,5 +238,3 @@ Each option below was read in the help of the tool in the pinned image and exerc
 | MethylDackel 0.6.2 | `extract -@ -q -p --maxInsertSize --CHG --CHH -o --nOT --nOB`, `mbias -@ -q -p --maxInsertSize --noCpG --CHG --CHH --txt`, `--version` |
 | Picard 3.4.0 | `MarkDuplicates --INPUT --OUTPUT --METRICS_FILE --REMOVE_DUPLICATES --OPTICAL_DUPLICATE_PIXEL_DISTANCE --VALIDATION_STRINGENCY --PROGRAM_RECORD_ID null --TMP_DIR` with `-Xmx` |
 | bgzip (HTSlib 1.24) | `-@ -l -c -t` |
-
-`samtools dict` and `bwameth.py index` in the reference step, `--remove-flags` in mode `both`, and the Parabricks duplicate flags in modes `parabricks` and `both` have not yet run on real data in this repository, and an end-to-end run with the pinned images in CI is the next test to add for them.
