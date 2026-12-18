@@ -59,12 +59,13 @@ nextflow run src/main.nf -profile test -stub-run --step reference
 nextflow run src/main.nf -profile test,stub -stub-run
 ```
 
-Remove `tests/results/` between stub runs, since a new launch refuses to publish into an existing sample or reference folder. The GitHub Actions workflow runs the same commands, plus the stub of every example parameter file and two launches that must be refused. When a change affects results (a new tool version, a different threshold), also run it on a small real subset, as described in [`tests/README.md`](tests/README.md), and report the before and after numbers in the pull request.
+Remove `tests/results/` between stub runs, since a new launch refuses to publish into an existing sample or reference folder. The GitHub Actions workflow runs the same commands, plus the stub of every example parameter file and two launches that must be refused. When a change affects results (a new tool version, a different threshold), also run the end-to-end test on simulated reads described in [`tests/README.md`](tests/README.md) and, where you can, a small real subset, and report the before and after numbers in a comment on the pull request.
 
 ## Pull requests and review
 
 1. Push your branch and open a pull request against `main`.
-1. Describe what changed, why, and how you tested it (unit tests, stub run, real subset, numbers).
+1. Write the title and the description so that they can serve as the message of the commit that brings the branch into `main`: the title follows the rules of a commit summary above, and the description says what was added, changed or removed, without test logs or review notes.
+1. Report how you tested the change (unit tests, stub runs, end-to-end test, numbers) in a comment on the pull request.
 1. Add the change to the `Unreleased` section of [`CHANGELOG.md`](CHANGELOG.md).
 1. At least one reviewer other than the author approves it before merging. Scientific choices (thresholds, filters, tools) are reviewed by the maintainer.
 
